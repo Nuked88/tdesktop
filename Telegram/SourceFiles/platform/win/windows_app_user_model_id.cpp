@@ -28,7 +28,7 @@ const PROPERTYKEY pkey_AppUserModel_ToastActivator = { { 0x9F4C2855, 0x9F79, 0x4
 #ifdef OS_WIN_STORE
 const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop.Store";
 #else // OS_WIN_STORE
-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop";
+const WCHAR AppUserModelIdBase[] = L"MoonlitGram.MoonlitGramDesktop";
 #endif // OS_WIN_STORE
 
 [[nodiscard]] QString PinnedIconsPath() {
@@ -213,7 +213,7 @@ void CleanupShortcut() {
 		return;
 	}
 
-	QString path = systemShortcutPath() + u"Telegram.lnk"_q;
+	QString path = systemShortcutPath() + u"MoonlitGram.lnk"_q;
 	std::wstring p = QDir::toNativeSeparators(path).toStdWString();
 
 	DWORD attributes = GetFileAttributes(p.c_str());
@@ -345,10 +345,21 @@ bool checkInstalled(QString path = {}) {
 		}
 	}
 
-	const auto installed = u"Telegram Desktop/Telegram.lnk"_q;
-	const auto old = u"Telegram Win (Unofficial)/Telegram.lnk"_q;
-	return validateShortcutAt(path + installed)
-		|| validateShortcutAt(path + old);
+	// Find the shortcut created by packaging/windows/TeleFax.iss. Its Start menu
+	// folder is not necessarily the current app name: Inno Setup keeps the group
+	// of the first install (UsePreviousGroup), so an upgrade from an older name
+	// leaves the shortcut in the old folder. Missing it makes the app think it is
+	// portable and stamp its AppUserModelID on an argument-less shortcut of its
+	// own, which is then what Windows pins - launching without -workdir, i.e. a
+	// fresh tdata and a new login.
+	const auto folders = QDir(path).entryList(
+		QDir::Dirs | QDir::NoDotAndDotDot);
+	for (const auto &folder : folders) {
+		if (validateShortcutAt(path + folder + u"/MoonlitGram.lnk"_q)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 bool ValidateShortcut() {
@@ -367,7 +378,7 @@ bool ValidateShortcut() {
 			return true;
 		}
 
-		path += u"Telegram.lnk"_q;
+		path += u"MoonlitGram.lnk"_q;
 		if (validateShortcutAt(path)) {
 			return true;
 		}
