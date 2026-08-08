@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
+#include <QtTextToSpeech/QTextToSpeech>
 
 namespace HistoryView {
 namespace {
@@ -120,6 +121,13 @@ namespace {
 constexpr auto kRescheduleLimit = 20;
 constexpr auto kTagNameLimit = 12;
 constexpr auto kPublicPostLinkToastDuration = 4 * crl::time(1000);
+
+void ReadAloud(const QString &text) {
+	// ponytail: one process-wide speaker; add independent queues only if concurrent reading becomes useful.
+	static const auto speech = std::make_unique<QTextToSpeech>();
+	speech->stop();
+	speech->say(text);
+}
 
 bool HasEditMessageAction(
 		const ContextMenuRequest &request,
@@ -1586,6 +1594,19 @@ void FillContextMenuItems(
 						}
 					}
 				}, &st::menuIconCopy);
+				result->addAction(tr::lng_context_read_aloud(tr::now), [=] {
+					if (const auto item = owner->message(itemId)) {
+						const auto text = [&] {
+							if (asGroup) {
+								if (const auto group = owner->groups().find(item)) {
+									return HistoryGroupText(group).expanded;
+								}
+							}
+							return HistoryItemText(item).expanded;
+						}();
+						ReadAloud(text);
+					}
+				}, &st::menuIconSoundOn);
 			}
 
 			const auto translate = mediaHasTextForCopy

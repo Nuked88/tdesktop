@@ -55,6 +55,8 @@ endif()
 
 set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
+find_package(Qt${QT_VERSION_MAJOR} COMPONENTS TextToSpeech REQUIRED)
+
 target_link_libraries(Telegram
 PRIVATE
     tdesktop::lib_fido2
@@ -92,6 +94,7 @@ PRIVATE
     desktop-app::external_openssl
     desktop-app::external_openal
     desktop-app::external_xxhash
+    Qt::TextToSpeech
 )
 
 if (NOT DESKTOP_APP_DISABLE_SWIFT6)

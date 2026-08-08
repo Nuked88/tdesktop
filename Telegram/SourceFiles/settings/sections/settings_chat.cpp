@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/color_editor.h"
+#include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/labels.h"
 #include "ui/chat/attach/attach_extensions.h"
 #include "ui/chat/chat_style.h"
@@ -863,6 +864,17 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 			.icon = { &st::menuIconFont },
 		};
 	});
+
+#ifdef Q_OS_WIN
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"chat/moonlit-glass"_q,
+			.title = tr::lng_settings_glass_effect(tr::now),
+			.keywords = { u"glass"_q, u"opacity"_q, u"blur"_q },
+			.icon = { &st::menuIconPalette },
+		};
+	});
+#endif
 }
 
 void BuildCloudThemesSection(SectionBuilder &builder) {
@@ -2822,6 +2834,68 @@ void SetupThemeSettings(
 			{ fontButton.get(), { .rippleShape = true } },
 		});
 	}
+
+#ifdef Q_OS_WIN
+	const auto glassButton = AddButtonWithIcon(
+		container,
+		tr::lng_settings_glass_effect(),
+		st::settingsButton,
+		{ &st::menuIconPalette }
+	)->toggleOn(rpl::single(settings->moonlitGlassEnabled()));
+
+	Ui::AddSubsectionTitle(container, tr::lng_settings_glass_opacity());
+	auto sliderWithLabel = MakeSliderWithLabel(
+		container,
+		st::settingsScale,
+		st::settingsScaleLabel,
+		st::normalFont->spacew * 2,
+		st::settingsScaleLabel.style.font->width("100%"),
+		true);
+	const auto slider = sliderWithLabel.slider;
+	const auto opacityLabel = sliderWithLabel.label;
+	container->add(
+		std::move(sliderWithLabel.widget),
+		st::settingsBigScalePadding);
+	slider->setAccessibleName(tr::lng_settings_glass_opacity(tr::now));
+
+	const auto updateLabel = [=](int opacity) {
+		opacityLabel->setText(QString::number(opacity) + '%');
+	};
+	const auto applyOpacity = [=](int opacity) {
+		updateLabel(opacity);
+		if (settings->moonlitGlassOpacity() != opacity) {
+			settings->setMoonlitGlassOpacity(opacity);
+			Core::App().saveSettingsDelayed();
+		}
+	};
+	const auto minimum = Core::Settings::kMinMoonlitGlassOpacity;
+	const auto maximum = Core::Settings::kMaxMoonlitGlassOpacity;
+	slider->setPseudoDiscrete(
+		maximum - minimum + 1,
+		[=](int index) { return minimum + index; },
+		settings->moonlitGlassOpacity(),
+		applyOpacity,
+		applyOpacity);
+	updateLabel(settings->moonlitGlassOpacity());
+
+	const auto applyEnabled = [=](bool enabled) {
+		slider->setDisabled(!enabled);
+		slider->setFadeOpacity(enabled ? 1. : 0.4);
+		if (settings->moonlitGlassEnabled() != enabled) {
+			settings->setMoonlitGlassEnabled(enabled);
+			Core::App().saveSettingsDelayed();
+		}
+	};
+	applyEnabled(settings->moonlitGlassEnabled());
+	glassButton->toggledValue(
+	) | rpl::on_next(applyEnabled, glassButton->lifetime());
+	if (highlights) {
+		highlights->push_back({
+			u"chat/moonlit-glass"_q,
+			{ glassButton, { .rippleShape = true } },
+		});
+	}
+#endif
 
 	Ui::AddSkip(container, st::settingsCheckboxesSkip);
 }
