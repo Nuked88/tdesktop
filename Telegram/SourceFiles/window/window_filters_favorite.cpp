@@ -230,7 +230,9 @@ FolderFavoriteButton::FolderFavoriteButton(
 , _st(st)
 , _api(&controller->session().mtp())
 , _label(st.minTextWidth) {
+#ifndef Q_OS_WIN
 	setAttribute(Qt::WA_OpaquePaintEvent);
+#endif
 
 	setClickedCallback([=] { openLink(); });
 
@@ -273,7 +275,9 @@ int FolderFavoriteButton::resizeGetHeight(int newWidth) {
 
 void FolderFavoriteButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
+#ifndef Q_OS_WIN
 	p.fillRect(e->rect(), _st.textBg);
+#endif
 
 	RippleButton::paintRipple(p, 0, 0);
 
