@@ -620,6 +620,8 @@ mac:
 stage('openssl3', """
     git clone -b openssl-3.2.1 https://github.com/openssl/openssl openssl3
     cd openssl3
+win:
+    copy %THIRDPARTY_DIR%\\msys64\\mingw64\\bin\\nasm.exe .
 win32:
     perl Configure no-shared no-tests debug-VC-WIN32 /FS
 win64:
@@ -627,7 +629,7 @@ win64:
 winarm:
     perl Configure no-shared no-tests debug-VC-WIN64-ARM /FS
 win:
-    jom -j%NUMBER_OF_PROCESSORS% build_libs
+    nmake build_libs
     mkdir out.dbg
     move libcrypto.lib out.dbg
     move libssl.lib out.dbg
@@ -643,7 +645,7 @@ win64_release:
 winarm_release:
     perl Configure no-shared no-tests VC-WIN64-ARM /FS /Gs4096
 win_release:
-    jom -j%NUMBER_OF_PROCESSORS% build_libs
+    nmake build_libs
     mkdir out
     move libcrypto.lib out
     move libssl.lib out
@@ -930,8 +932,8 @@ stage('libwebp', """
     git clone -b v1.6.0 https://github.com/webmproject/libwebp.git
     cd libwebp
 win:
-    nmake /f Makefile.vc CFG=debug-static OBJDIR=out RTLIBCFG=static all
-    nmake /f Makefile.vc CFG=release-static OBJDIR=out RTLIBCFG=static all
+    nmake /f Makefile.vc ARCH=$X8664 CFG=debug-static OBJDIR=out RTLIBCFG=static all
+    nmake /f Makefile.vc ARCH=$X8664 CFG=release-static OBJDIR=out RTLIBCFG=static all
     copy out\\release-static\\$X8664\\lib\\libwebp.lib out\\release-static\\$X8664\\lib\\webp.lib
     copy out\\release-static\\$X8664\\lib\\libwebpdemux.lib out\\release-static\\$X8664\\lib\\webpdemux.lib
     copy out\\release-static\\$X8664\\lib\\libwebpmux.lib out\\release-static\\$X8664\\lib\\webpmux.lib
@@ -1075,6 +1077,7 @@ depends:patches/libvpx/*.patch
     git checkout v1.14.1
 win:
     for /r %%i in (..\\patches\\libvpx\\*) do git apply %%i
+    %THIRDPARTY_DIR%\\msys64\\usr\\bin\\sed.exe -i 's/ -gcv8//g' build/make/gen_msvs_vcxproj.sh
 
     SET PATH=%THIRDPARTY_DIR%\\msys64\\usr\\bin;%PATH%
     SET CHERE_INVOKING=enabled_from_arguments
@@ -1424,9 +1427,6 @@ depends:python/Scripts/activate.bat
     ninja -C out/Debug%FolderPostfix% common crash_generation_client exception_handler
 release:
     ninja -C out/Release%FolderPostfix% common crash_generation_client exception_handler
-    cd tools\\windows\\dump_syms
-    gyp dump_syms.gyp --format=msvs
-    msbuild -m dump_syms.vcxproj /property:Configuration=Release /property:Platform="x64" %ToolsetProp%
 win:
     deactivate
 mac:
@@ -1520,7 +1520,7 @@ release:
     stage('qt_' + qt, """
     git clone -b v$QT-lts-lgpl https://github.com/qt/qt5.git qt_$QT
     cd qt_$QT
-    git submodule update --init --recursive --progress qtbase qtimageformats qtsvg
+    git submodule update --init --recursive --progress qtbase qtimageformats qtspeech qtsvg
 depends:patches/qtbase_""" + qt + """/*.patch
 win:
     cd qtbase
@@ -1583,13 +1583,15 @@ win:
     rem build is incremental, so simply retrying picks up where it stopped.
     jom -j%NUMBER_OF_PROCESSORS% || jom -j%NUMBER_OF_PROCESSORS%
     jom -j%NUMBER_OF_PROCESSORS% install
+    mklink /H "%LIBS_DIR%\\Qt-%QT%\\lib\\libEGL.lib" "%ANGLE_LIBS_DIR%\\Release\\tg_angle.lib"
+    mklink /H "%LIBS_DIR%\\Qt-%QT%\\lib\\libGLESv2.lib" "%ANGLE_LIBS_DIR%\\Release\\tg_angle.lib"
 """)
 else: # qt > '6'
     branch = 'v$QT' + ('-lts-lgpl' if qt.startswith('6.2.') else '')
     stage('qt_' + qt, """
     git clone -b """ + branch + """ https://github.com/qt/qt5.git qt_$QT
     cd qt_$QT
-    git submodule update --init --recursive --progress qtbase qtimageformats qtshadertools qtsvg
+    git submodule update --init --recursive --progress qtbase qtimageformats qtshadertools qtspeech qtsvg
 depends:patches/qtbase_""" + qt + """/*.patch
 mac:
     if [ -d "../patches/qt6_highsierra" ]; then
@@ -1826,7 +1828,7 @@ win:
         -Dprotobuf_BUILD_TESTS=OFF ^
         -Dprotobuf_BUILD_PROTOBUF_BINARIES=ON ^
         -Dprotobuf_BUILD_LIBPROTOC=ON ^
-        -Dprotobuf_WITH_ZLIB_DEFAULT=OFF ^
+        -Dprotobuf_WITH_ZLIB=OFF ^
         -Dprotobuf_DEBUG_POSTFIX=""
     cmake --build . --config Release
     cmake --build . --config Debug
