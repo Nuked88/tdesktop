@@ -198,6 +198,13 @@ public:
 	[[nodiscard]] auto extraFavoriteReactions() const
 	-> const std::vector<Data::ReactionId> &;
 
+	void setManualChatOrder(std::vector<PeerId> order);
+	[[nodiscard]] bool manualChatOrderEnabled() const;
+	[[nodiscard]] const std::vector<PeerId> &manualChatOrder() const;
+	[[nodiscard]] int manualChatOrderIndex(PeerId peerId) const;
+	void swapManualChatOrder(PeerId first, PeerId second);
+	void clearManualChatOrder();
+
 private:
 	static constexpr auto kDefaultSupportChatsLimitSlice = 7 * 24 * 60 * 60;
 	static constexpr auto kPhotoEditorHintMaxShowsCount = 5;
@@ -250,6 +257,9 @@ private:
 	rpl::variable<bool> _phoneNumberHidden = false;
 
 	std::vector<Data::ReactionId> _extraFavoriteReactions;
+
+	std::vector<PeerId> _manualChatOrder;
+	base::flat_map<PeerId, int> _manualChatOrderIndices;
 
 };
 

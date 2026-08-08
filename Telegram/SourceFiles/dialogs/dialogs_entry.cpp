@@ -246,6 +246,15 @@ int Entry::lookupPinnedIndex(FilterId filterId) const {
 }
 
 uint64 Entry::computeSortPosition(FilterId filterId) const {
+	if (!filterId && session().settings().manualChatOrderEnabled()) {
+		if (const auto history = asHistory()) {
+			if (history->folderKnown() && !history->folder()) {
+				const auto index = session().settings().manualChatOrderIndex(
+					history->peer->id);
+				return index ? PinnedDialogPos(index) : _sortKeyByDate;
+			}
+		}
+	}
 	const auto index = lookupPinnedIndex(filterId);
 	if (index) {
 		return PinnedDialogPos(index);

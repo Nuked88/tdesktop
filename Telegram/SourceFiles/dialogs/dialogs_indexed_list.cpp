@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_indexed_list.h"
 
 #include "main/main_session.h"
+#include "main/main_session_settings.h"
 #include "data/data_session.h"
 #include "history/history.h"
 
@@ -88,10 +89,28 @@ void IndexedList::movePinned(Row *row, int deltaSign) {
 		Assert(swapPinnedIndexWith != cbegin());
 		--swapPinnedIndexWith;
 	}
+	const auto first = row->key();
+	const auto second = (*swapPinnedIndexWith)->key();
+	const auto firstHistory = first.history();
+	const auto secondHistory = second.history();
+	auto &settings = row->key().entry()->session().settings();
+	if (!_filterId
+		&& settings.manualChatOrderEnabled()
+		&& firstHistory
+		&& secondHistory
+		&& !firstHistory->folder()
+		&& !secondHistory->folder()) {
+		settings.swapManualChatOrder(
+			firstHistory->peer->id,
+			secondHistory->peer->id);
+		first.entry()->updateChatListSortPosition();
+		second.entry()->updateChatListSortPosition();
+		return;
+	}
 	row->key().entry()->owner().reorderTwoPinnedChats(
 		_filterId,
-		row->key(),
-		(*swapPinnedIndexWith)->key());
+		first,
+		second);
 }
 
 void IndexedList::peerNameChanged(

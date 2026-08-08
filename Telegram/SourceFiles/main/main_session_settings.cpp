@@ -95,6 +95,8 @@ QByteArray SessionSettings::serialize() const {
 	for (const auto &id : _extraFavoriteReactions) {
 		size += sizeof(quint64) + Serialize::stringSize(id.emoji());
 	}
+	size += sizeof(qint32) // _manualChatOrder size
+		+ _manualChatOrder.size() * sizeof(quint64);
 
 	auto result = QByteArray();
 	result.reserve(size);
@@ -187,6 +189,10 @@ QByteArray SessionSettings::serialize() const {
 		for (const auto &id : _extraFavoriteReactions) {
 			stream << quint64(id.custom()) << id.emoji();
 		}
+		stream << qint32(_manualChatOrder.size());
+		for (const auto &peerId : _manualChatOrder) {
+			stream << SerializePeerId(peerId);
+		}
 	}
 
 	Ensures(result.size() == size);
@@ -263,6 +269,7 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 	qint32 disableSharingBoxShowsCount = 0;
 	qint32 phoneNumberHidden = 0;
 	std::vector<Data::ReactionId> extraFavoriteReactions;
+	std::vector<PeerId> manualChatOrder;
 
 	stream >> versionTag;
 	if (versionTag == kVersionTag) {
@@ -745,6 +752,24 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 			}
 		}
 	}
+	if (!stream.atEnd()) {
+		auto count = qint32(0);
+		stream >> count;
+		if (stream.status() == QDataStream::Ok && count >= 0) {
+			manualChatOrder.reserve(count);
+			for (auto i = 0; i != count; ++i) {
+				auto peerId = quint64();
+				stream >> peerId;
+				if (stream.status() != QDataStream::Ok) {
+					LOG(("App Error: "
+						"Bad data for SessionSettings::addFromSerialized()"
+						"with manualChatOrder"));
+					return;
+				}
+				manualChatOrder.push_back(DeserializePeerId(peerId));
+			}
+		}
+	}
 	if (stream.status() != QDataStream::Ok) {
 		LOG(("App Error: "
 			"Bad data for SessionSettings::addFromSerialized()"));
@@ -811,6 +836,7 @@ void SessionSettings::addFromSerialized(const QByteArray &serialized) {
 	_disableSharingBoxShowsCount = disableSharingBoxShowsCount;
 	_phoneNumberHidden = (phoneNumberHidden == 1);
 	_extraFavoriteReactions = std::move(extraFavoriteReactions);
+	setManualChatOrder(std::move(manualChatOrder));
 
 	if (version < 2) {
 		app.setLastSeenWarningSeen(appLastSeenWarningSeen == 1);
@@ -1058,6 +1084,50 @@ void SessionSettings::setExtraFavoriteReactions(
 auto SessionSettings::extraFavoriteReactions() const
 -> const std::vector<Data::ReactionId> & {
 	return _extraFavoriteReactions;
+}
+
+void SessionSettings::setManualChatOrder(std::vector<PeerId> order) {
+	_manualChatOrder.clear();
+	_manualChatOrderIndices.clear();
+	_manualChatOrder.reserve(order.size());
+	for (const auto peerId : order) {
+		if (!peerId || _manualChatOrderIndices.contains(peerId)) {
+			continue;
+		}
+		const auto index = int(_manualChatOrder.size()) + 1;
+		_manualChatOrder.push_back(peerId);
+		_manualChatOrderIndices.emplace(peerId, index);
+	}
+}
+
+bool SessionSettings::manualChatOrderEnabled() const {
+	return !_manualChatOrder.empty();
+}
+
+const std::vector<PeerId> &SessionSettings::manualChatOrder() const {
+	return _manualChatOrder;
+}
+
+int SessionSettings::manualChatOrderIndex(PeerId peerId) const {
+	const auto i = _manualChatOrderIndices.find(peerId);
+	return (i != end(_manualChatOrderIndices)) ? i->second : 0;
+}
+
+void SessionSettings::swapManualChatOrder(PeerId first, PeerId second) {
+	const auto firstIndex = manualChatOrderIndex(first);
+	const auto secondIndex = manualChatOrderIndex(second);
+	Expects(firstIndex > 0 && secondIndex > 0 && firstIndex != secondIndex);
+
+	std::swap(
+		_manualChatOrder[firstIndex - 1],
+		_manualChatOrder[secondIndex - 1]);
+	_manualChatOrderIndices.find(first)->second = secondIndex;
+	_manualChatOrderIndices.find(second)->second = firstIndex;
+}
+
+void SessionSettings::clearManualChatOrder() {
+	_manualChatOrder.clear();
+	_manualChatOrderIndices.clear();
 }
 
 } // namespace Main

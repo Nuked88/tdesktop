@@ -332,7 +332,6 @@ private:
 	void addNewMembers();
 	void addDeleteContact();
 	void addTTLSubmenu(bool addSeparator);
-	void addSendGift();
 	void addCreateTopic();
 	void addViewAsMessages();
 	void addViewAsTopics();
@@ -1240,6 +1239,9 @@ void Filler::addManageChat() {
 }
 
 void Filler::addBoostChat() {
+	if (!_peer->session().premium()) {
+		return;
+	}
 	if (const auto channel = _peer->asChannel()) {
 		if (channel->isMonoforum()) {
 			return;
@@ -1276,15 +1278,6 @@ void Filler::addViewStatistics() {
 					controller->showSection(Statistics::Make(peer, {}, {}));
 				}
 			}, &st::menuIconStats);
-		}
-		if (canGetStats
-			|| channel->amCreator()
-			|| channel->canPostStories()) {
-			_addAction(tr::lng_boosts_title(tr::now), [=] {
-				if ([[maybe_unused]] const auto strong = weak.get()) {
-					controller->showSection(Info::Boosts::Make(peer));
-				}
-			}, &st::menuIconBoosts);
 		}
 		if (canViewEarn || canViewCreditsEarn) {
 			_addAction(tr::lng_channel_earn_title(tr::now), [=] {
@@ -1381,7 +1374,7 @@ void Filler::addCreatePoll() {
 }
 
 void Filler::addCreateTodoList() {
-	if (skipCreateActions()) {
+	if (skipCreateActions() || !_peer->session().premium()) {
 		return;
 	}
 	const auto can = _topic
@@ -1548,6 +1541,9 @@ void Filler::addToggleNoForwards() {
 		}).send();
 	};
 	const auto disabledNow = !user->allowsForwarding();
+	if (!disabledNow && !_peer->session().premium()) {
+		return;
+	}
 	_addAction(disabledNow
 		? tr::lng_enable_sharing(tr::now)
 		: tr::lng_disable_sharing(tr::now), [=] {
@@ -1614,33 +1610,6 @@ void Filler::addTTLSubmenu(bool addSeparator) {
 	if (addSeparator) {
 		_addAction(PeerMenuCallback::Args{ .isSeparator = true });
 	}
-}
-
-void Filler::addSendGift() {
-	const auto user = _peer->asUser();
-	const auto channel = _peer->asBroadcast();
-	if (!user && !channel) {
-		return;
-	} else if (user
-		&& (user->isInaccessible()
-			|| user->isSelf()
-			|| user->isBot()
-			|| user->isServiceUser()
-			|| user->isNotificationsUser()
-			|| user->isRepliesChat()
-			|| user->isVerifyCodes()
-			|| !user->session().premiumCanBuy())) {
-		return;
-	} else if (channel
-		&& (channel->isForbidden() || !channel->stargiftsAvailable())) {
-		return;
-	}
-
-	const auto peer = _peer;
-	const auto navigation = _controller;
-	_addAction(tr::lng_profile_gift_premium(tr::now), [=] {
-		Ui::ShowStarGiftBox(navigation, peer);
-	}, &st::menuIconGiftPremium);
 }
 
 void Filler::fill() {
@@ -1896,7 +1865,6 @@ void Filler::fillProfileActions() {
 	addEditContact();
 	addBotToGroup();
 	addNewMembers();
-	addSendGift();
 	addViewStatistics();
 	addStoryArchive();
 	addManageChat();
