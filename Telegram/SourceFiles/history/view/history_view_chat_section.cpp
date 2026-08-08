@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "ui/chat/pinned_bar.h"
 #include "ui/chat/chat_style.h"
+#include "ui/chat/chat_theme.h"
 #include "ui/controls/swipe_handler.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/buttons.h"
@@ -60,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "window/window_peer_menu.h"
+#include "window/themes/window_theme.h"
 #include "base/call_delayed.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "core/application.h"
@@ -69,6 +71,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/mime_type.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mainwidget.h"
 #include "menu/menu_timecode_action.h"
 #include "data/components/ephemeral_messages.h"
 #include "data/components/recent_inline_bots.h"
@@ -3160,9 +3163,71 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
 #ifdef Q_OS_WIN
 	if (Core::App().settings().moonlitGlassEnabled()) {
+		const auto hasWallpaper = (_theme != controller()->defaultChatTheme())
+			|| Window::Theme::IsNonDefaultBackground();
+		if (hasWallpaper) {
+			const auto fill = QSize(
+				width(),
+				controller()->content()->height());
+			const auto &background = _theme->background();
+			const auto sourceKey = background.prepared.cacheKey()
+				^ background.gradientForFill.cacheKey();
+			if (_glassWallpaperSourceKey != sourceKey) {
+				_glassWallpaper = QImage();
+				_glassWallpaperSourceKey = sourceKey;
+				_glassWallpaperCacheKey = 0;
+				_glassWallpaperArea = QSize();
+			}
+			const auto &state = _theme->backgroundState(fill);
+			const auto &cache = state.now;
+			const auto cacheKey = cache.pixmap.cacheKey();
+			if (!cache.pixmap.isNull()
+				&& (_glassWallpaperCacheKey != cacheKey
+					|| _glassWallpaperArea != cache.area)) {
+				_glassWallpaper = Ui::PrepareBlurredBackground(
+					cache.pixmap.toImage());
+				_glassWallpaperCacheKey = cacheKey;
+				_glassWallpaperArea = cache.area;
+				_glassWallpaperX = cache.x;
+				_glassWallpaperY = cache.y;
+			}
+			if (_glassWallpaper.isNull()) {
+				SectionWidget::PaintBackground(
+					controller(),
+					_theme.get(),
+					this,
+					bg);
+			} else {
+				auto p = QPainter(this);
+				const auto fromY = controller()->content()->backgroundFromY();
+				if (fromY) {
+					p.translate(0, fromY);
+				}
+				auto to = QRect(
+					QPoint(_glassWallpaperX, _glassWallpaperY),
+					cache.pixmap.size() / style::DevicePixelRatio());
+				if (_glassWallpaperArea != fill) {
+					const auto sx = fill.width()
+						/ float64(_glassWallpaperArea.width());
+					const auto sy = fill.height()
+						/ float64(_glassWallpaperArea.height());
+					to = QRect(
+						qRound(to.x() * sx),
+						qRound(to.y() * sy),
+						qRound(to.width() * sx),
+						qRound(to.height() * sy));
+				}
+				p.drawImage(to, _glassWallpaper);
+			}
+			auto p = QPainter(this);
+			p.fillRect(
+				bg,
+				Dialogs::GlassBackground(st::windowBg->c, width()));
+			return;
+		}
 		auto p = QPainter(this);
 		p.setCompositionMode(QPainter::CompositionMode_Source);
-		p.fillRect(bg, Qt::transparent);
+		p.fillRect(bg, QColor(0, 0, 0, 1));
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 		p.fillRect(
 			bg,

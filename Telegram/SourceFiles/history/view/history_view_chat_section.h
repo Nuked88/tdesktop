@@ -418,6 +418,12 @@ private:
 
 	std::shared_ptr<SendActionPainter> _sendAction;
 	std::shared_ptr<Ui::ChatTheme> _theme;
+	QImage _glassWallpaper;
+	qint64 _glassWallpaperSourceKey = 0;
+	qint64 _glassWallpaperCacheKey = 0;
+	QSize _glassWallpaperArea;
+	int _glassWallpaperX = 0;
+	int _glassWallpaperY = 0;
 	QPointer<ListWidget> _inner;
 	object_ptr<TopBarWidget> _topBar;
 	object_ptr<Ui::PlainShadow> _topBarShadow;

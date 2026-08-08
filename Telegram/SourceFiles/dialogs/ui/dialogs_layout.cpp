@@ -69,9 +69,13 @@ const auto kPsaBadgePrefix = "cloud_lng_badge_psa_";
 
 [[nodiscard]] QBrush RowBackground(const PaintContext &context) {
 	if (context.active) {
-		return st::dialogsBgActive->b;
+		return Dialogs::GlassBackground(
+			st::dialogsBgActive->c,
+			context.width);
 	} else if (context.selected) {
-		return Dialogs::GlassBackground(st::dialogsBgOver->c);
+		return Dialogs::GlassBackground(
+			st::dialogsBgOver->c,
+			context.width);
 	}
 	return context.currentBg;
 }

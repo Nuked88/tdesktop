@@ -505,12 +505,7 @@ void Application::startSettingsAndBackground() {
 }
 
 void Application::checkSystemDarkMode() {
-	const auto maybeDarkMode = settings().systemDarkMode();
-	const auto darkModeEnabled = settings().systemDarkModeEnabled();
-	const auto needToSwitch = darkModeEnabled
-		&& maybeDarkMode
-		&& (*maybeDarkMode != Window::Theme::IsNightMode());
-	if (needToSwitch) {
+	if (!Window::Theme::IsNightMode()) {
 		Window::Theme::ToggleNightMode();
 		Window::Theme::KeepApplied();
 	}

@@ -849,15 +849,6 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 
 	builder.add(nullptr, [] {
 		return SearchEntry{
-			.id = u"chat/auto-night-mode"_q,
-			.title = tr::lng_settings_auto_night_mode(tr::now),
-			.keywords = { u"night"_q, u"dark"_q, u"auto"_q, u"system"_q },
-			.icon = { &st::menuIconNightMode },
-		};
-	});
-
-	builder.add(nullptr, [] {
-		return SearchEntry{
 			.id = u"chat/font"_q,
 			.title = tr::lng_settings_font_family(tr::now),
 			.keywords = { u"font"_q, u"family"_q, u"text"_q },
@@ -922,6 +913,14 @@ void BuildChatBackgroundSection(SectionBuilder &builder) {
 			.id = u"chat/wallpapers-choose-photo"_q,
 			.title = tr::lng_settings_bg_from_file(tr::now),
 			.keywords = { u"file"_q, u"photo"_q, u"upload"_q },
+		};
+	});
+
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"chat/wallpapers-remove"_q,
+			.title = tr::lng_settings_bg_remove(tr::now),
+			.keywords = { u"remove"_q, u"reset"_q, u"wallpaper"_q },
 		};
 	});
 
@@ -1308,7 +1307,6 @@ void BuildSupportSection(SectionBuilder &builder) {
 }
 
 void BuildChatSectionContent(SectionBuilder &builder) {
-	BuildThemeOptionsSection(builder);
 	BuildThemeSettingsSection(builder);
 	BuildCloudThemesSection(builder);
 	BuildChatBackgroundSection(builder);
@@ -2036,6 +2034,26 @@ void SetupChatBackground(
 	const auto row = container->add(
 		object_ptr<BackgroundRow>(container, controller),
 		st::settingsBackgroundPadding);
+	const auto background = Window::Theme::Background();
+	const auto remove = container->add(
+		object_ptr<Ui::SlideWrap<Button>>(
+			container,
+			CreateButtonWithIcon(
+				container,
+				tr::lng_settings_bg_remove(),
+				st::settingsAttentionButtonWithIcon,
+				{ &st::menuIconDeleteAttention })));
+	remove->setDuration(0);
+	remove->toggleOn(
+		rpl::single(rpl::empty) | rpl::then(
+			background->updates() | rpl::to_empty
+		) | rpl::map([] {
+			return Window::Theme::IsNonDefaultBackground();
+		}) | rpl::distinct_until_changed());
+	remove->finishAnimating();
+	remove->entity()->addClickHandler([=] {
+		background->reset();
+	});
 
 	if (highlights) {
 		highlights->push_back({ u"chat/wallpapers"_q, {
@@ -2049,6 +2067,10 @@ void SetupChatBackground(
 		highlights->push_back({ u"chat/wallpapers-choose-photo"_q, {
 			row->chooseFromFile(),
 			SubsectionTitleHighlight(),
+		} });
+		highlights->push_back({ u"chat/wallpapers-remove"_q, {
+			remove->entity(),
+			{ .rippleShape = true },
 		} });
 	}
 
@@ -2064,7 +2086,6 @@ void SetupChatBackground(
 
 	Ui::AddSkip(container, st::settingsTileSkip);
 
-	const auto background = Window::Theme::Background();
 	const auto tile = inner->add(
 		object_ptr<Ui::SlideWrap<Ui::Checkbox>>(
 			inner,
@@ -2752,37 +2773,6 @@ void SetupThemeSettings(
 		st::settingsColorButton);
 
 	const auto settings = &Core::App().settings();
-	if (settings->systemDarkMode().has_value()) {
-		auto label = settings->systemDarkModeEnabledValue(
-		) | rpl::map([=](bool enabled) {
-			return enabled
-				? tr::lng_settings_auto_night_mode_on()
-				: tr::lng_settings_auto_night_mode_off();
-		}) | rpl::flatten_latest();
-		const auto button = AddButtonWithLabel(
-			container,
-			tr::lng_settings_auto_night_mode(),
-			std::move(label),
-			st::settingsButton,
-			{ &st::menuIconNightMode });
-		button->setClickedCallback([=] {
-			const auto now = !settings->systemDarkModeEnabled();
-			if (now && Window::Theme::Background()->editingTheme()) {
-				controller->show(Ui::MakeInformBox(
-					tr::lng_theme_editor_cant_change_theme()));
-			} else {
-				settings->setSystemDarkModeEnabled(now);
-				Core::App().saveSettingsDelayed();
-			}
-		});
-		if (highlights) {
-			highlights->push_back({
-				u"chat/auto-night-mode"_q,
-				{ button.get(), { .rippleShape = true } },
-			});
-		}
-	}
-
 	const auto family = container->lifetime().make_state<
 		rpl::variable<QString>
 	>(settings->customFontFamily());

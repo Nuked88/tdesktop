@@ -142,6 +142,28 @@ void FiltersMenu::setup() {
 			st::sideBarBg->c));
 		p.drawRect(clip);
 	}, _outer.lifetime());
+	_container->paintRequest(
+	) | rpl::on_next([=](QRect clip) {
+		auto p = QPainter(_container);
+#ifdef Q_OS_WIN
+		p.setCompositionMode(QPainter::CompositionMode_Source);
+		p.fillRect(
+			clip,
+			Dialogs::GlassBackground(st::sideBarBg->c, _container->width()));
+		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+		const auto i = _filters.find(_activeFilterId);
+		if (i != end(_filters)) {
+			const auto geometry = i->second->geometry();
+			if (geometry.intersects(clip)) {
+				p.fillRect(
+					geometry,
+					Dialogs::GlassBackground(
+						st::sideBarBgActive->c,
+						_container->width()));
+			}
+		}
+#endif
+	}, _container->lifetime());
 
 	_parent->heightValue(
 	) | rpl::on_next([=](int height) {
@@ -177,11 +199,13 @@ void FiltersMenu::setup() {
 		const auto i = _filters.find(_activeFilterId);
 		if (i != end(_filters)) {
 			i->second->setActive(false);
+			_container->update(i->second->geometry());
 		}
 		_activeFilterId = id;
 		const auto j = _filters.find(_activeFilterId);
 		if (j != end(_filters)) {
 			j->second->setActive(true);
+			_container->update(j->second->geometry());
 			scrollToButton(j->second);
 		}
 		_reorder->finishReordering();

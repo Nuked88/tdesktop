@@ -1282,7 +1282,10 @@ bool ChatBackground::nightModeChangeAllowed() const {
 }
 
 void ChatBackground::toggleNightMode(std::optional<QString> themePath) {
-	reapplyWithNightMode(themePath, !_nightMode);
+	Q_UNUSED(themePath);
+	if (!_nightMode) {
+		reapplyWithNightMode(NightThemePath(), true);
+	}
 }
 
 ChatBackground *Background() {
@@ -1439,36 +1442,27 @@ rpl::producer<bool> IsNightModeValue() {
 }
 
 void SetNightModeValue(bool nightMode) {
-	if (GlobalBackground || nightMode) {
-		Background()->setNightModeValue(nightMode);
-	}
+	Q_UNUSED(nightMode);
+	Background()->setNightModeValue(true);
 }
 
 void ToggleNightMode() {
-	Background()->toggleNightMode(std::nullopt);
+	if (!IsNightMode()) {
+		Background()->reapplyWithNightMode(NightThemePath(), true);
+	}
 }
 
 void ToggleNightMode(const QString &path) {
-	Background()->toggleNightMode(path);
+	Q_UNUSED(path);
+	ToggleNightMode();
 }
 
 void ToggleNightModeWithConfirmation(
 		not_null<Controller*> window,
 		Fn<void()> toggle) {
-	if (Background()->nightModeChangeAllowed()) {
+	Q_UNUSED(window);
+	if (!IsNightMode()) {
 		toggle();
-	} else {
-		const auto disableAndToggle = [=](Fn<void()> &&close) {
-			Core::App().settings().setSystemDarkModeEnabled(false);
-			Core::App().saveSettingsDelayed();
-			toggle();
-			close();
-		};
-		window->show(Ui::MakeConfirmBox({
-			.text = tr::lng_settings_auto_night_warning(),
-			.confirmed = disableAndToggle,
-			.confirmText = tr::lng_settings_auto_night_disable(),
-		}));
 	}
 }
 
