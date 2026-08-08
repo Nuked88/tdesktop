@@ -330,6 +330,11 @@ dialogsFilter: InputField(defaultInputField) {
 
 	heightMin: 35px;
 }
+dialogsGlassFilter: InputField(dialogsFilter) {
+	textBg: transparent;
+	textBgActive: transparent;
+	borderFg: transparent;
+}
 dialogsCancelSearchInPeer: IconButton(dialogsMenuToggle) {
 	icon: icon {{ "dialogs/dialogs_cancel_search", dialogsMenuIconFg }};
 	iconOver: icon {{ "dialogs/dialogs_cancel_search", dialogsMenuIconFgOver }};

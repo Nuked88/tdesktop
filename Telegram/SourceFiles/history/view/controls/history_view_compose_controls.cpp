@@ -57,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_web_page.h"
+#include "dialogs/dialogs_widget.h"
 #include "storage/storage_account.h"
 #include "apiwrap.h"
 #include "api/api_chat_participants.h"
@@ -346,7 +347,16 @@ void FieldHeader::init() {
 	) | rpl::on_next([=] {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
+#ifdef Q_OS_WIN
+		p.setCompositionMode(QPainter::CompositionMode_Source);
+		p.fillRect(rect(), Qt::transparent);
+		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+		p.fillRect(
+			rect(),
+			Dialogs::GlassBackground(st::historyComposeAreaBg->c, width()));
+#else
 		p.fillRect(rect(), st::historyComposeAreaBg);
+#endif
 
 		const auto position = st::historyReplyIconPosition;
 		if (_suggestOptions) {
@@ -4599,9 +4609,16 @@ void ComposeControls::updateAttachBotsMenu() {
 }
 
 void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
+#ifdef Q_OS_WIN
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(clip, Qt::transparent);
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	p.setBrush(Dialogs::GlassBackground(_st.bg->c, full.width()));
+#else
+	p.setBrush(_st.bg);
+#endif
 	if (_backgroundRect) {
 		auto hq = PainterHighQualityEnabler(p);
-		p.setBrush(_st.bg);
 		p.setPen(Qt::NoPen);
 		const auto r = _st.radius;
 		if (_commentsShown && !_commentsShown->isHidden()) {
@@ -4617,7 +4634,7 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		}
 		p.drawRoundedRect(full, _st.radius, _st.radius);
 	} else {
-		p.fillRect(clip, _st.bg);
+		p.fillRect(clip, p.brush());
 	}
 }
 

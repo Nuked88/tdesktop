@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_chat_section.h"
 
+#include "dialogs/dialogs_widget.h"
 #include "history/view/controls/history_view_compose_controls.h"
 #include "history/view/controls/history_view_compose_search.h"
 #include "history/view/controls/history_view_draft_options.h"
@@ -62,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/call_delayed.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "core/shortcuts.h"
 #include "core/click_handler_types.h"
 #include "core/mime_type.h"
@@ -3156,6 +3158,18 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 	const auto aboveHeight = _topBar->height();
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
+#ifdef Q_OS_WIN
+	if (Core::App().settings().moonlitGlassEnabled()) {
+		auto p = QPainter(this);
+		p.setCompositionMode(QPainter::CompositionMode_Source);
+		p.fillRect(bg, Qt::transparent);
+		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+		p.fillRect(
+			bg,
+			Dialogs::GlassBackground(st::windowBg->c, width()));
+		return;
+	}
+#endif
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
 }
 

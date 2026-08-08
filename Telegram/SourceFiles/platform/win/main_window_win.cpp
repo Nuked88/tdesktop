@@ -12,11 +12,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/win/tray_win.h"
 #include "platform/win/windows_dlls.h"
 #include "platform/win/integration_win.h"
+#include "dialogs/dialogs_widget.h"
 #include "window/notifications_manager.h"
 #include "window/window_session_controller.h"
 #include "mainwindow.h"
 #include "main/main_session.h"
 #include "base/crc32hash.h"
+#include "base/event_filter.h"
 #include "base/platform/win/base_windows_wrl.h"
 #include "base/platform/base_platform_info.h"
 #include "core/application.h"
@@ -24,6 +26,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "storage/localstorage.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/platform/win/ui_window_title_win.h"
+#include "ui/style/style_core.h"
+#include "ui/style/style_core_icon.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
 #include "window/window_controller.h"
@@ -33,6 +38,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QApplication>
 #include <QtGui/QWindow>
 #include <QtGui/QScreen>
+#include <QtGui/QPainter>
+#include <QtGui/QPaintEvent>
 #include <QtCore/QOperatingSystemVersion>
 
 #include <Shobjidl.h>
@@ -61,6 +68,18 @@ namespace {
 // if the application was deactivated less than 0.5s ago, then the tray
 // icon click (both left or right button) was made from the active app.
 constexpr auto kKeepActiveForTrayIcon = crl::time(500);
+
+void MakeTitleButtonsTransparent() {
+	const auto clear = [](const style::color &color) {
+		const auto value = color->c;
+		color.set(value.red(), value.green(), value.blue(), 0);
+	};
+	clear(st::titleButtonBg);
+	clear(st::titleButtonBgActive);
+	clear(st::titleButtonCloseBg);
+	clear(st::titleButtonCloseBgActive);
+	style::internal::ResetIcons();
+}
 
 void ApplyGlassBackdrop(HWND window, bool night, bool enabled) {
 	constexpr auto kBorderColorAttribute = DWORD(34);
@@ -440,6 +459,32 @@ MainWindow::MainWindow(not_null<Window::Controller*> controller)
 	qApp->installNativeEventFilter(&_private->filter);
 
 	setupNativeWindowFrame();
+	MakeTitleButtonsTransparent();
+	style::PaletteChanged(
+	) | rpl::on_next([=] {
+		MakeTitleButtonsTransparent();
+	}, lifetime());
+	for (const auto child : children()) {
+		const auto title = dynamic_cast<Ui::Platform::TitleWidget*>(child);
+		if (!title) {
+			continue;
+		}
+		base::install_event_filter(this, title, [=](not_null<QEvent*> event) {
+			if (event->type() != QEvent::Paint
+				|| !Core::App().settings().moonlitGlassEnabled()) {
+				return base::EventFilterResult::Continue;
+			}
+			const auto paint = static_cast<QPaintEvent*>(event.get());
+			auto p = QPainter(title);
+			p.setCompositionMode(QPainter::CompositionMode_Source);
+			p.fillRect(
+				paint->rect(),
+				Dialogs::GlassBackground(
+					(isActiveWindow() ? st::titleBgActive : st::titleBg)->c));
+			return base::EventFilterResult::Cancel;
+		});
+		break;
+	}
 
 	SetWindowPriority(this, controller->isPrimary() ? 2 : 1);
 

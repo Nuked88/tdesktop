@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/ui/chat_search_in.h"
 #include "dialogs/ui/posts_search_intro.h"
 #include "dialogs/dialogs_inner_widget.h"
+#include "dialogs/dialogs_widget.h"
 #include "dialogs/dialogs_search_posts.h"
 #include "history/history.h"
 #include "info/downloads/info_downloads_widget.h"
@@ -85,6 +86,21 @@ constexpr auto kProbablyMaxChannels = 1000;
 constexpr auto kCollapsedAppsCount = 5;
 constexpr auto kProbablyMaxApps = 100;
 constexpr auto kSearchQueryDelay = crl::time(900);
+
+void PaintGlassSurface(
+		QPainter &p,
+		QRect clip,
+		QColor color,
+		int width,
+		float64 opacity = 1.) {
+	p.save();
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(clip, Qt::transparent);
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	p.setOpacity(opacity);
+	p.fillRect(clip, GlassBackground(color, width));
+	p.restore();
+}
 
 class RecentRow final : public PeerListRow {
 public:
@@ -748,7 +764,8 @@ void Suggestions::ObjectListController::setupPlainDivider(
 		label->moveToLeft(x, y, size.width());
 	}, raw->lifetime());
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		auto p = QPainter(raw);
+		PaintGlassSurface(p, clip, st::searchedBarBg->c, raw->width());
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -815,7 +832,8 @@ void Suggestions::ObjectListController::setupExpandDivider(
 	}, raw->lifetime());
 
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		auto p = QPainter(raw);
+		PaintGlassSurface(p, clip, st::searchedBarBg->c, raw->width());
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -936,7 +954,8 @@ void RecentsController::setupDivider() {
 		label->moveToLeft(x, y, size.width());
 	}, raw->lifetime());
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		auto p = QPainter(raw);
+		PaintGlassSurface(p, clip, st::searchedBarBg->c, raw->width());
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -2328,11 +2347,8 @@ std::vector<Suggestions::Key> Suggestions::TabKeysFor(
 
 void Suggestions::paintEvent(QPaintEvent *e) {
 	const auto opacity = shownOpacity();
-	auto color = st::windowBg->c;
-	color.setAlphaF(color.alphaF() * opacity);
-
 	auto p = QPainter(this);
-	p.fillRect(e->rect(), color);
+	PaintGlassSurface(p, e->rect(), st::windowBg->c, width(), opacity);
 	if (!_cache.isNull()) {
 		const auto slide = st::topPeers.height + st::searchedBarHeight;
 		p.setOpacity(opacity);

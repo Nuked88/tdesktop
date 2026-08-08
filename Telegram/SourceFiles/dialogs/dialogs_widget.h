@@ -75,7 +75,7 @@ struct Content;
 
 namespace Dialogs {
 
-[[nodiscard]] QBrush GlassBackground(QColor color);
+[[nodiscard]] QBrush GlassBackground(QColor color, int width = 0);
 
 extern const char kOptionForumHideChatsList[];
 

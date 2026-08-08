@@ -109,7 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Dialogs {
 
-QBrush GlassBackground(QColor color) {
+QBrush GlassBackground(QColor color, int width) {
 #ifdef Q_OS_WIN
 	const auto &settings = Core::App().settings();
 	if (!settings.moonlitGlassEnabled()) {
@@ -120,7 +120,8 @@ QBrush GlassBackground(QColor color) {
 	auto right = color.darker(104);
 	left.setAlpha(alpha);
 	right.setAlpha(alpha);
-	auto gradient = QLinearGradient(0, 0, st::columnMinimalWidthLeft, 0);
+	const auto extent = (width > 0) ? width : st::columnMinimalWidthLeft;
+	auto gradient = QLinearGradient(0, 0, extent, 0);
 	gradient.setColorAt(0., left);
 	gradient.setColorAt(1., right);
 	return gradient;
@@ -429,7 +430,14 @@ Widget::Widget(
 	.under = object_ptr<MenuUnderButton>(_searchControls),
 })
 , _searchForNarrowLayout(_searchControls, st::dialogsSearchForNarrowFilters)
-, _search(_searchControls, st::dialogsFilter, tr::lng_dlg_filter())
+, _search(
+	_searchControls,
+#ifdef Q_OS_WIN
+	st::dialogsGlassFilter,
+#else
+	st::dialogsFilter,
+#endif
+	tr::lng_dlg_filter())
 , _chooseFromUser(
 	_searchControls,
 	object_ptr<Ui::IconButton>(this, st::dialogsSearchFrom))
@@ -4811,6 +4819,31 @@ void Widget::paintEvent(QPaintEvent *e) {
 	if (above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);
 	}
+#ifdef Q_OS_WIN
+	if (_search->isVisible()) {
+		const auto field = QRectF(
+			_search->geometry().translated(_searchControls->pos()));
+		const auto denominator = st::dialogsGlassFilter.borderDenominator
+			? st::dialogsGlassFilter.borderDenominator
+			: 1;
+		const auto border = st::dialogsGlassFilter.border
+			/ float64(denominator);
+		const auto half = border / 2.;
+		const auto shape = field.marginsRemoved(
+			QMarginsF(half, half, half, half));
+		if (shape.toAlignedRect().intersects(r)) {
+			p.save();
+			p.setClipRect(r);
+			p.setCompositionMode(QPainter::CompositionMode_Source);
+			p.setPen(Qt::NoPen);
+			p.setBrush(GlassBackground(st::filterInputInactiveBg->c));
+			PainterHighQualityEnabler hq(p);
+			const auto radius = st::dialogsGlassFilter.borderRadius - half;
+			p.drawRoundedRect(shape, radius, radius);
+			p.restore();
+		}
+	}
+#endif
 
 	auto belowTop = _scroll->y() + _scroll->height();
 	if (!_widthAnimationCache.isNull()) {
