@@ -121,6 +121,12 @@ public:
 	};
 
 	static constexpr auto kDefaultVolume = 0.9;
+	static constexpr auto kMinMoonlitGlassOpacity = 30;
+	static constexpr auto kDefaultMoonlitGlassOpacity = 81;
+	static constexpr auto kMaxMoonlitGlassOpacity = 100;
+	static_assert(
+		kMinMoonlitGlassOpacity <= kDefaultMoonlitGlassOpacity
+			&& kDefaultMoonlitGlassOpacity <= kMaxMoonlitGlassOpacity);
 
 	Settings();
 	~Settings();
@@ -723,6 +729,27 @@ public:
 	[[nodiscard]] rpl::producer<bool> nativeWindowFrameChanges() const {
 		return _nativeWindowFrame.changes();
 	}
+	void setMoonlitGlassEnabled(bool value) {
+		_moonlitGlassEnabled = value;
+	}
+	[[nodiscard]] bool moonlitGlassEnabled() const {
+		return _moonlitGlassEnabled.current();
+	}
+	[[nodiscard]] rpl::producer<bool> moonlitGlassEnabledChanges() const {
+		return _moonlitGlassEnabled.changes();
+	}
+	void setMoonlitGlassOpacity(int value) {
+		_moonlitGlassOpacity = std::clamp(
+			value,
+			kMinMoonlitGlassOpacity,
+			kMaxMoonlitGlassOpacity);
+	}
+	[[nodiscard]] int moonlitGlassOpacity() const {
+		return _moonlitGlassOpacity.current();
+	}
+	[[nodiscard]] rpl::producer<int> moonlitGlassOpacityChanges() const {
+		return _moonlitGlassOpacity.changes();
+	}
 	void setSystemDarkMode(std::optional<bool> value) {
 		_systemDarkMode = value;
 	}
@@ -1161,6 +1188,8 @@ private:
 	rpl::variable<int> _thirdColumnWidth = kDefaultThirdColumnWidth; // p-w
 	bool _notifyFromAll = true;
 	rpl::variable<bool> _nativeWindowFrame = false;
+	rpl::variable<bool> _moonlitGlassEnabled = true;
+	rpl::variable<int> _moonlitGlassOpacity = kDefaultMoonlitGlassOpacity;
 	rpl::variable<std::optional<bool>> _systemDarkMode = std::nullopt;
 	rpl::variable<bool> _systemDarkModeEnabled = true;
 	bool _systemAccentColorEnabled = false;

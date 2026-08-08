@@ -18,6 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Core {
 
+[[nodiscard]] QString RebrandTrayText(QString text) {
+	return text.replace(u"Telegram"_q, u"MoonlitGram"_q);
+}
+
 Tray::Tray() {
 }
 
@@ -79,7 +83,7 @@ void Tray::rebuildMenu() {
 			_activeForTrayIconAction = Core::App().isActiveForTrayMenu();
 			return _activeForTrayIconAction
 				? tr::lng_minimize_to_tray(tr::now)
-				: tr::lng_open_from_tray(tr::now);
+				: RebrandTrayText(tr::lng_open_from_tray(tr::now));
 		});
 
 		_tray.addAction(
@@ -100,7 +104,9 @@ void Tray::rebuildMenu() {
 			[=] { toggleSoundNotifications(); });
 	}
 
-	_tray.addAction(tr::lng_quit_from_tray(), [] { Core::Quit(); });
+	_tray.addAction(
+		tr::lng_quit_from_tray() | rpl::map(RebrandTrayText),
+		[] { Core::Quit(); });
 
 	TrayAccountsMenu::Fill(_tray);
 

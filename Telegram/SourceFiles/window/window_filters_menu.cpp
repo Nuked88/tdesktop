@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu.h"
 #include "window/window_peer_menu.h"
 #include "window/window_filters_favorite.h"
+#include "dialogs/dialogs_widget.h"
 #include "main/main_session.h"
 #include "base/event_filter.h"
 #include "base/options.h"
@@ -122,13 +123,23 @@ void FiltersMenu::setup() {
 	_menu.setIsMenuButton(true);
 	_menu.setAccessibleName(tr::lng_main_menu(tr::now));
 
+#ifndef Q_OS_WIN
 	_outer.setAttribute(Qt::WA_OpaquePaintEvent);
+#else
+	_menu.setAttribute(Qt::WA_OpaquePaintEvent, false);
+#endif
 	_outer.show();
 	_outer.paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(&_outer);
+#ifdef Q_OS_WIN
+		p.setCompositionMode(QPainter::CompositionMode_Source);
+		p.fillRect(clip, Qt::transparent);
+		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#endif
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::windowFiltersButton.textBg);
+		p.setBrush(Dialogs::GlassBackground(
+			st::sideBarBg->c));
 		p.drawRect(clip);
 	}, _outer.lifetime());
 
@@ -579,6 +590,9 @@ base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(
 		: container->add(std::move(prepared));
 	auto button = base::unique_qptr<Ui::SideBarButton>(std::move(added));
 	const auto raw = button.get();
+#ifdef Q_OS_WIN
+	raw->setAttribute(Qt::WA_OpaquePaintEvent, false);
+#endif
 	const auto nameText = id
 		? title.text.text
 		: tr::lng_filters_all(tr::now);

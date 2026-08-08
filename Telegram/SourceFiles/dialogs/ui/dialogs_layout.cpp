@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "dialogs/dialogs_list.h"
+#include "dialogs/dialogs_widget.h"
 #include "dialogs/dialogs_three_state_icon.h"
 #include "dialogs/dialogs_quick_action.h"
 #include "dialogs/ui/dialogs_video_userpic.h"
@@ -65,6 +66,15 @@ base::options::toggle DialogsMuteIcon({
 });
 
 const auto kPsaBadgePrefix = "cloud_lng_badge_psa_";
+
+[[nodiscard]] QBrush RowBackground(const PaintContext &context) {
+	if (context.active) {
+		return st::dialogsBgActive->b;
+	} else if (context.selected) {
+		return Dialogs::GlassBackground(st::dialogsBgOver->c);
+	}
+	return context.currentBg;
+}
 
 [[nodiscard]] bool ShowUserBotIcon(not_null<UserData*> user) {
 	return user->isBot()
@@ -465,11 +475,7 @@ void PaintRow(
 	const auto thread = entry->asThread();
 	const auto sublist = entry->asSublist();
 
-	auto bg = context.active
-		? st::dialogsBgActive
-		: context.selected
-		? st::dialogsBgOver
-		: context.currentBg;
+	const auto bg = RowBackground(context);
 	auto swipeTranslation = 0;
 	if (history
 		&& context.quickActionContext
@@ -1403,7 +1409,7 @@ void PaintCollapsedRow(
 		const PaintContext &context) {
 	p.fillRect(
 		QRect{ 0, 0, context.width, st::dialogsImportantBarHeight },
-		context.selected ? st::dialogsBgOver : context.currentBg);
+		RowBackground(context));
 
 	row.paintRipple(p, 0, 0, context.width);
 

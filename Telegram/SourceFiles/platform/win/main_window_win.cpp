@@ -62,6 +62,59 @@ namespace {
 // icon click (both left or right button) was made from the active app.
 constexpr auto kKeepActiveForTrayIcon = crl::time(500);
 
+void ApplyGlassBackdrop(HWND window, bool night, bool enabled) {
+	constexpr auto kBorderColorAttribute = DWORD(34);
+	const auto border = night
+		? COLORREF(RGB(35, 30, 42))
+		: COLORREF(RGB(218, 216, 222));
+	DwmSetWindowAttribute(
+		window,
+		kBorderColorAttribute,
+		&border,
+		sizeof(border));
+
+	constexpr auto kSystemBackdropType = DWORD(38);
+	struct AccentPolicy {
+		int state;
+		int flags;
+		DWORD color;
+		int animation;
+	};
+	auto policy = AccentPolicy{
+		enabled
+			? 3 // ACCENT_ENABLE_BLURBEHIND: remains active without focus.
+			: 0, // ACCENT_DISABLED.
+		0,
+		0,
+		0,
+	};
+	auto data = Dlls::WINDOWCOMPOSITIONATTRIBDATA{
+		Dlls::WINDOWCOMPOSITIONATTRIB::WCA_ACCENT_POLICY,
+		&policy,
+		sizeof(policy),
+	};
+	constexpr auto kNoSystemBackdrop = DWORD(1);
+	DwmSetWindowAttribute(
+		window,
+		kSystemBackdropType,
+		&kNoSystemBackdrop,
+		sizeof(kNoSystemBackdrop));
+	if (Dlls::SetWindowCompositionAttribute) {
+		if (Dlls::SetWindowCompositionAttribute(window, &data)) {
+			return;
+		}
+	}
+	if (!enabled) {
+		return;
+	}
+	constexpr auto kTransientWindow = DWORD(3);
+	DwmSetWindowAttribute(
+		window,
+		kSystemBackdropType,
+		&kTransientWindow,
+		sizeof(kTransientWindow));
+}
+
 using namespace Microsoft::WRL;
 
 // Taken from qtbase/src/gui/image/qpixmap_win.cpp
@@ -383,6 +436,7 @@ MainWindow::MainWindow(not_null<Window::Controller*> controller)
 : Window::MainWindow(controller)
 , _private(std::make_unique<Private>(this))
 , _taskbarHiderWindow(std::make_unique<QWindow>()) {
+	setAttribute(Qt::WA_TranslucentBackground);
 	qApp->installNativeEventFilter(&_private->filter);
 
 	setupNativeWindowFrame();
@@ -430,6 +484,13 @@ void MainWindow::setupNativeWindowFrame() {
 		Window::Theme::IsNightModeValue()
 	) | rpl::skip(1) | rpl::on_next([=](bool native, bool night) {
 		validateWindowTheme(native, night);
+	}, lifetime());
+
+	Core::App().settings().moonlitGlassEnabledChanges(
+	) | rpl::on_next([=](bool) {
+		validateWindowTheme(
+			Core::App().settings().nativeWindowFrame(),
+			Window::Theme::IsNightMode());
 	}, lifetime());
 }
 
@@ -690,6 +751,10 @@ void MainWindow::initHook() {
 }
 
 void MainWindow::validateWindowTheme(bool native, bool night) {
+	ApplyGlassBackdrop(
+		_hWnd,
+		night,
+		Core::App().settings().moonlitGlassEnabled());
 	if (!IsWindows8OrGreater()) {
 		const auto empty = native ? nullptr : L" ";
 		SetWindowTheme(_hWnd, empty, empty);

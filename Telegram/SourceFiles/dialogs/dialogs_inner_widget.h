@@ -591,6 +591,9 @@ private:
 	[[nodiscard]] RowDescriptor computeChatPreviewRow() const;
 
 	[[nodiscard]] const std::vector<Key> &pinnedChatsOrder() const;
+	[[nodiscard]] bool manualOrderAvailable() const;
+	void enableManualOrder();
+	void resetManualOrder();
 	void checkReorderPinnedStart(QPoint localPosition);
 	void startReorderPinned(QPoint localPosition);
 	int updateReorderIndexGetCount();

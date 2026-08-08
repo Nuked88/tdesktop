@@ -108,6 +108,27 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QTextEdit>
 
 namespace Dialogs {
+
+QBrush GlassBackground(QColor color) {
+#ifdef Q_OS_WIN
+	const auto &settings = Core::App().settings();
+	if (!settings.moonlitGlassEnabled()) {
+		return color;
+	}
+	const auto alpha = (settings.moonlitGlassOpacity() * 255 + 50) / 100;
+	auto left = color.lighter(106);
+	auto right = color.darker(104);
+	left.setAlpha(alpha);
+	right.setAlpha(alpha);
+	auto gradient = QLinearGradient(0, 0, st::columnMinimalWidthLeft, 0);
+	gradient.setColorAt(0., left);
+	gradient.setColorAt(1., right);
+	return gradient;
+#else
+	return color;
+#endif
+}
+
 namespace {
 
 constexpr auto kSearchPerPage = 50;
@@ -737,14 +758,29 @@ Widget::Widget(
 	setupTouchChatPreview();
 
 	const auto overscrollBg = [=] {
-		return anim::color(
+		auto result = anim::color(
 			st::dialogsBg,
 			st::dialogsBgOver,
 			_childListShown.current());
+#ifdef Q_OS_WIN
+		const auto &settings = Core::App().settings();
+		if (settings.moonlitGlassEnabled()) {
+			result.setAlpha(
+				(settings.moonlitGlassOpacity() * 255 + 50) / 100);
+		}
+#endif
+		return result;
 	};
 	_scroll->setOverscrollBg(overscrollBg());
-	style::PaletteChanged(
-	) | rpl::on_next([=] {
+#ifdef Q_OS_WIN
+	rpl::merge(
+		style::PaletteChanged(),
+		Core::App().settings().moonlitGlassEnabledChanges() | rpl::to_empty,
+		Core::App().settings().moonlitGlassOpacityChanges() | rpl::to_empty)
+#else
+	style::PaletteChanged()
+#endif
+	| rpl::on_next([=] {
 		_scroll->setOverscrollBg(overscrollBg());
 	}, lifetime());
 
@@ -4758,14 +4794,19 @@ void Widget::paintEvent(QPaintEvent *e) {
 	if (r != rect()) {
 		p.setClipRect(r);
 	}
+#ifdef Q_OS_WIN
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(r, Qt::transparent);
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#endif
 	if (_showAnimation) {
 		_showAnimation->paintContents(p);
 		return;
 	}
-	const auto bg = anim::brush(
+	const auto bg = GlassBackground(anim::color(
 		st::dialogsBg,
 		st::dialogsBgOver,
-		_childListShown.current());
+		_childListShown.current()));
 	auto above = QRect(0, 0, width(), _scroll->y());
 	if (above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);

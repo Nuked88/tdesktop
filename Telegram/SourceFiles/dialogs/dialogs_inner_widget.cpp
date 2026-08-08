@@ -138,12 +138,13 @@ constexpr auto kPreviewPostsLimit = 3;
 
 [[nodiscard]] int PinnedDialogsCount(
 		FilterId filterId,
-		not_null<Dialogs::IndexedList*> list) {
+		not_null<Dialogs::IndexedList*> list,
+		bool manualOrder) {
 	auto result = 0;
 	for (const auto &row : *list) {
 		if (row->entry()->fixedOnTopIndex()) {
 			continue;
-		} else if (!row->entry()->isPinnedDialog(filterId)) {
+		} else if (!manualOrder && !row->entry()->isPinnedDialog(filterId)) {
 			break;
 		}
 		++result;
@@ -309,7 +310,9 @@ InnerWidget::InnerWidget(
 	+ st::defaultDialogRow.padding.left())
 , _childListShown(std::move(childListShown))
 , _freezeTimer([=] { _shownList->unfreeze(); update(); }) {
+#ifndef Q_OS_WIN
 	setAttribute(Qt::WA_OpaquePaintEvent, true);
+#endif
 	setAccessibleName(tr::lng_recent_chats(tr::now));
 
 	_communityViewable.setRepaint([=] { update(); });
@@ -1006,6 +1009,11 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 	if (!_savedSublists && _controller->contentOverlapped(this, e)) {
 		return;
 	}
+#ifdef Q_OS_WIN
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(e->rect(), Qt::transparent);
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#endif
 	const auto activeEntry = _controller->activeChatEntryCurrent();
 	const auto videoPaused = _controller->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
@@ -1089,7 +1097,11 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			&& !context.rightButton
 			&& !expanding
 			&& !childListShown.shown
-			&& (fullWidth > 0);
+			&& (fullWidth > 0)
+#ifdef Q_OS_WIN
+			&& false // ponytail: use an ARGB cache if direct painting becomes slow.
+#endif
+			;
 		if (cacheAllowed && _rowsScrollCache.hasFresh(cacheKey, cacheSize)) {
 			context.topicsExpanded = 0.;
 			context.active = false;
@@ -1841,9 +1853,9 @@ void InnerWidget::paintPeerSearchResult(
 	p.fillRect(
 		fullRect,
 		(context.active
-			? st::dialogsBgActive
+			? QBrush(st::dialogsBgActive->b)
 			: context.selected
-			? st::dialogsBgOver
+			? GlassBackground(st::dialogsBgOver->c)
 			: currentBg()));
 	if (!context.active) {
 		result->row.paintRipple(p, 0, 0, context.width);
@@ -1954,10 +1966,10 @@ void InnerWidget::paintPeerSearchResult(
 }
 
 QBrush InnerWidget::currentBg() const {
-	return anim::brush(
+	return GlassBackground(anim::color(
 		st::dialogsBg,
 		st::dialogsBgOver,
-		_childListShown.current().shown);
+		_childListShown.current().shown));
 }
 
 void InnerWidget::paintSearchTags(
@@ -2020,7 +2032,8 @@ void InnerWidget::mouseMoveEvent(QMouseEvent *e) {
 			: kStartDragToFilterThresholdX;
 		const auto distanceExceeded = std::abs(delta.x())
 				>= style::ConvertScale(kStartDragToFilterThresholdX)
-			|| std::abs(delta.y()) >= style::ConvertScale(thresholdY);
+			|| (!manualOrderAvailable()
+				&& std::abs(delta.y()) >= style::ConvertScale(thresholdY));
 
 		if (!_qdragging && outside && distanceExceeded) {
 			if (_pressed->history()) {
@@ -2643,6 +2656,64 @@ const std::vector<Key> &InnerWidget::pinnedChatsOrder() const {
 		: owner->pinnedChatsOrder(_openedFolder);
 }
 
+bool InnerWidget::manualOrderAvailable() const {
+	return (_state == WidgetState::Default)
+		&& !_savedSublists
+		&& !_openedForum
+		&& !_openedCommunity
+		&& !_openedFolder
+		&& !_filterId;
+}
+
+void InnerWidget::enableManualOrder() {
+	auto &settings = session().settings();
+	if (!manualOrderAvailable()) {
+		return;
+	}
+	auto order = settings.manualChatOrder();
+	auto keys = std::vector<Key>();
+	auto changed = !settings.manualChatOrderEnabled();
+	order.reserve(order.size() + _shownList->size());
+	keys.reserve(_shownList->size());
+	for (const auto &row : *_shownList) {
+		if (row->entry()->fixedOnTopIndex()) {
+			continue;
+		}
+		if (const auto peer = row->key().peer()) {
+			keys.push_back(row->key());
+			if (!settings.manualChatOrderIndex(peer->id)) {
+				order.push_back(peer->id);
+				changed = true;
+			}
+		}
+	}
+	if (!changed) {
+		return;
+	}
+	settings.setManualChatOrder(std::move(order));
+	for (const auto key : keys) {
+		key.entry()->updateChatListSortPosition();
+	}
+}
+
+void InnerWidget::resetManualOrder() {
+	auto &settings = session().settings();
+	if (!settings.manualChatOrderEnabled()) {
+		return;
+	}
+	auto keys = std::vector<Key>();
+	keys.reserve(_shownList->size());
+	for (const auto &row : *_shownList) {
+		keys.push_back(row->key());
+	}
+	settings.clearManualChatOrder();
+	for (const auto key : keys) {
+		key.entry()->updateChatListSortPosition();
+	}
+	session().saveSettingsDelayed();
+	refresh();
+}
+
 void InnerWidget::checkReorderPinnedStart(QPoint localPosition) {
 	if (!_pressed
 		|| _dragging
@@ -2667,14 +2738,17 @@ void InnerWidget::startReorderPinned(QPoint localPosition) {
 	Expects(_dragging != nullptr);
 
 	cancelChatPreview();
+	enableManualOrder();
 	if (updateReorderIndexGetCount() < 2) {
 		_dragging = nullptr;
-	} else {
+	} else if (!manualOrderAvailable()) {
 		const auto &order = pinnedChatsOrder();
 		_pinnedOnDragStart = base::flat_set<Key>{
 			order.begin(),
 			order.end()
 		};
+	}
+	if (_dragging) {
 		_pinnedRows[_draggingIndex].yadd = anim::value(0, localPosition.y() - _dragStart.y());
 		_pinnedRows[_draggingIndex].animStartTime = crl::now();
 		_pinnedShiftAnimation.start();
@@ -2682,14 +2756,16 @@ void InnerWidget::startReorderPinned(QPoint localPosition) {
 }
 
 int InnerWidget::countPinnedIndex(Row *ofRow) {
-	if (!ofRow || !ofRow->entry()->isPinnedDialog(_filterId)) {
+	const auto manual = manualOrderAvailable();
+	if (!ofRow || (!manual && !ofRow->entry()->isPinnedDialog(_filterId))) {
 		return -1;
 	}
 	auto result = 0;
 	for (const auto &row : *_shownList) {
 		if (row->entry()->fixedOnTopIndex()) {
 			continue;
-		} else if (!row->entry()->isPinnedDialog(_filterId)) {
+		} else if ((!manual && !row->entry()->isPinnedDialog(_filterId))
+			|| (manual && !row->key().history())) {
 			break;
 		} else if (row == ofRow) {
 			return result;
@@ -2700,6 +2776,10 @@ int InnerWidget::countPinnedIndex(Row *ofRow) {
 }
 
 void InnerWidget::savePinnedOrder() {
+	if (manualOrderAvailable()) {
+		session().saveSettingsDelayed();
+		return;
+	}
 	if (_savedSublists && _savedSublists->parentChat()) {
 		return;
 	}
@@ -2770,7 +2850,10 @@ int InnerWidget::updateReorderIndexGetCount() {
 		return 0;
 	}
 
-	const auto count = Dialogs::PinnedDialogsCount(_filterId, _shownList);
+	const auto count = Dialogs::PinnedDialogsCount(
+		_filterId,
+		_shownList,
+		manualOrderAvailable());
 	Assert(index < count);
 	if (count < 2) {
 		stopReorderPinned();
@@ -3934,6 +4017,12 @@ void InnerWidget::contextMenuEvent(QContextMenuEvent *e) {
 				.filterId = _filterId,
 			},
 			addAction);
+		if (manualOrderAvailable()
+			&& session().settings().manualChatOrderEnabled()) {
+			_menu->addAction(
+				tr::lng_context_use_automatic_order(tr::now),
+				[=] { resetManualOrder(); });
+		}
 	}
 	QObject::connect(_menu.get(), &QObject::destroyed, [=] {
 		if (_menuRow.key) {
@@ -6213,7 +6302,9 @@ void InnerWidget::setupShortcuts() {
 				)->indexed();
 				const auto count = Dialogs::PinnedDialogsCount(
 					_filterId,
-					list);
+					list,
+					manualOrderAvailable()
+						&& session().settings().manualChatOrderEnabled());
 				if (index >= count) {
 					return false;
 				}

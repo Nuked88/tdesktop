@@ -403,6 +403,15 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		updatePalette();
 	}, lifetime());
 
+#ifdef Q_OS_WIN
+	rpl::merge(
+		Core::App().settings().moonlitGlassEnabledChanges() | rpl::to_empty,
+		Core::App().settings().moonlitGlassOpacityChanges() | rpl::to_empty
+	) | rpl::on_next([=] {
+		updatePalette();
+	}, lifetime());
+#endif
+
 	Core::App().unreadBadgeChanges(
 	) | rpl::on_next([=] {
 		updateTitle();
@@ -630,7 +639,15 @@ void MainWindow::updatePalette() {
 	Ui::ForceFullRepaint(this);
 
 	auto p = palette();
+#ifdef Q_OS_WIN
+	p.setColor(
+		QPalette::Window,
+		Core::App().settings().moonlitGlassEnabled()
+			? Qt::transparent
+			: st::windowBg->c);
+#else
 	p.setColor(QPalette::Window, st::windowBg->c);
+#endif
 	setPalette(p);
 }
 
@@ -855,7 +872,7 @@ void MainWindow::updateTitle() {
 		: Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread) {
-		setTitle((user.isEmpty() ? u"Telegram"_q : user) + added);
+		setTitle((user.isEmpty() ? u"MoonlitGram"_q : user) + added);
 		return;
 	}
 	const auto history = thread->owningHistory();
