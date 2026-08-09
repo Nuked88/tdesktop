@@ -534,47 +534,14 @@ const QString &AutoupdatePrefix(const QString &replaceWith = {}) {
 	return value;
 }
 
-QString autoupdatePrefixFile() {
-	Expects(!Core::UpdaterDisabled());
-
-	return cWorkingDir() + "tdata/prefix";
-}
-
 const QString &readAutoupdatePrefixRaw() {
 	Expects(!Core::UpdaterDisabled());
 
-	const auto &result = AutoupdatePrefix();
-	if (!result.isEmpty()) {
-		return result;
-	}
-	QFile f(autoupdatePrefixFile());
-	if (f.open(QIODevice::ReadOnly)) {
-		const auto value = QString::fromUtf8(f.readAll());
-		if (!value.isEmpty()) {
-			return AutoupdatePrefix(value);
-		}
-	}
-	return AutoupdatePrefix("https://td.telegram.org");
+	return AutoupdatePrefix(
+		"https://github.com/Nuked88/MoonlitGram/releases/latest/download");
 }
 
-void writeAutoupdatePrefix(const QString &prefix) {
-	if (Core::UpdaterDisabled()) {
-		return;
-	}
-
-	const auto current = readAutoupdatePrefixRaw();
-	if (current != prefix) {
-		AutoupdatePrefix(prefix);
-		QFile f(autoupdatePrefixFile());
-		if (f.open(QIODevice::WriteOnly)) {
-			f.write(prefix.toUtf8());
-			f.close();
-		}
-		if (cAutoUpdate()) {
-			Core::UpdateChecker checker;
-			checker.start();
-		}
-	}
+void writeAutoupdatePrefix(const QString &) {
 }
 
 QString readAutoupdatePrefix() {
