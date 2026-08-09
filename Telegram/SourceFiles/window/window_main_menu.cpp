@@ -374,7 +374,7 @@ MainMenu::MainMenu(
 
 	_telegram->setMarkedText(tr::link(
 		u"MoonlitGram"_q,
-		u"https://github.com/Nuked88/TeleFax"_q));
+		u"https://github.com/Nuked88/MoonlitGram"_q));
 	_telegram->setLinksTrusted();
 	_version->setMarkedText(
 		tr::link(
