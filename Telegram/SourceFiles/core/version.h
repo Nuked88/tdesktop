@@ -24,6 +24,6 @@ constexpr auto AppName = "MoonlitGram"_cs;
 constexpr auto AppFile = "MoonlitGram"_cs;
 constexpr auto AppVersion = 7000009;
 constexpr auto AppVersionStr = "7.0.9";
-constexpr auto MoonlitVersion = 1003;
+constexpr auto MoonlitVersion = 1004;
 constexpr auto AppBetaVersion = false;
 constexpr auto AppAlphaVersion = TDESKTOP_ALPHA_VERSION;
