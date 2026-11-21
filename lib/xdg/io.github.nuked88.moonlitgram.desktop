@@ -1,0 +1,23 @@
+[Desktop Entry]
+Name=MoonlitGram
+GenericName=Unofficial Telegram client
+Comment=Unofficial Telegram client
+TryExec=MoonlitGram
+Exec=MoonlitGram -- %U
+Icon=io.github.nuked88.moonlitgram
+Terminal=false
+StartupWMClass=MoonlitGram
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;
+Keywords=tg;chat;im;messaging;messenger;sms;telegram;moonlitgram;
+Actions=quit;
+DBusActivatable=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+X-GNOME-SingleWindow=true
+
+[Desktop Action quit]
+Exec=MoonlitGram -quit
+Name=Quit MoonlitGram
+Icon=application-exit
