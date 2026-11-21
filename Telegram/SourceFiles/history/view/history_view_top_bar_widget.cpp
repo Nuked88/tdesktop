@@ -130,7 +130,7 @@ TopBarWidget::TopBarWidget(
 , _menuToggle(this, st::topBarMenuToggle)
 , _titlePeerText(st::windowMinWidth / 3)
 , _onlineUpdater([=] { updateOnlineDisplay(); }) {
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	setAttribute(Qt::WA_OpaquePaintEvent, false);
 #else
 	setAttribute(Qt::WA_OpaquePaintEvent);
@@ -515,7 +515,7 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		: -st::topBarHeight;
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	p.setCompositionMode(QPainter::CompositionMode_Source);
 	p.fillRect(e->rect(), Qt::transparent);
 	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
@@ -1292,7 +1292,7 @@ void TopBarWidget::finishAnimating() {
 void TopBarWidget::setAnimatingMode(bool enabled) {
 	if (_animatingMode != enabled) {
 		_animatingMode = enabled;
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 		setAttribute(Qt::WA_OpaquePaintEvent, false);
 #else
 		setAttribute(Qt::WA_OpaquePaintEvent, !_animatingMode);

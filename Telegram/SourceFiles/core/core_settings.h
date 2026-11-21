@@ -11,6 +11,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/media_common.h"
 #include "dialogs/ui/dialogs_quick_action.h"
 #include "ui/widgets/chat_filters_tabs_mode.h"
+
+// MoonlitGram glass: translucent chat list, sidebar and bars. On Windows the
+// DWM Acrylic backdrop blurs what is behind the window, on Linux this is left
+// to the compositor (for example GNOME Shell's "Blur my Shell" extension).
+#if defined Q_OS_WIN || defined Q_OS_LINUX
+#define MOONLIT_GLASS
+#endif // Q_OS_WIN || Q_OS_LINUX
 #include "window/themes/window_themes_embedded.h"
 #include "ui/chat/attach/attach_send_files_way.h"
 #include "base/flags.h"

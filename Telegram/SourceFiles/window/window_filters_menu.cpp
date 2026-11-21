@@ -123,7 +123,7 @@ void FiltersMenu::setup() {
 	_menu.setIsMenuButton(true);
 	_menu.setAccessibleName(tr::lng_main_menu(tr::now));
 
-#ifndef Q_OS_WIN
+#ifndef MOONLIT_GLASS
 	_outer.setAttribute(Qt::WA_OpaquePaintEvent);
 #else
 	_menu.setAttribute(Qt::WA_OpaquePaintEvent, false);
@@ -132,7 +132,7 @@ void FiltersMenu::setup() {
 	_outer.paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(&_outer);
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(clip, Qt::transparent);
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
@@ -145,7 +145,7 @@ void FiltersMenu::setup() {
 	_container->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_container);
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(
 			clip,
@@ -614,7 +614,7 @@ base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(
 		: container->add(std::move(prepared));
 	auto button = base::unique_qptr<Ui::SideBarButton>(std::move(added));
 	const auto raw = button.get();
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	raw->setAttribute(Qt::WA_OpaquePaintEvent, false);
 #endif
 	const auto nameText = id

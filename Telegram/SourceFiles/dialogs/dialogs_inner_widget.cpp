@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_inner_widget.h"
+#include "core/core_settings.h"
 
 #include "dialogs/dialogs_three_state_icon.h"
 #include "dialogs/ui/chat_search_empty.h"
@@ -310,7 +311,7 @@ InnerWidget::InnerWidget(
 	+ st::defaultDialogRow.padding.left())
 , _childListShown(std::move(childListShown))
 , _freezeTimer([=] { _shownList->unfreeze(); update(); }) {
-#ifndef Q_OS_WIN
+#ifndef MOONLIT_GLASS
 	setAttribute(Qt::WA_OpaquePaintEvent, true);
 #endif
 	setAccessibleName(tr::lng_recent_chats(tr::now));
@@ -1009,7 +1010,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 	if (!_savedSublists && _controller->contentOverlapped(this, e)) {
 		return;
 	}
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	p.setCompositionMode(QPainter::CompositionMode_Source);
 	p.fillRect(e->rect(), Qt::transparent);
 	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
@@ -1098,7 +1099,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			&& !expanding
 			&& !childListShown.shown
 			&& (fullWidth > 0)
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 			&& false // ponytail: use an ARGB cache if direct painting becomes slow.
 #endif
 			;

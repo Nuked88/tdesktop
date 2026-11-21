@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_widget.h"
+#include "core/core_settings.h"
 
 #include "base/call_delayed.h"
 #include "base/qt/qt_key_modifiers.h"
@@ -110,7 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Dialogs {
 
 QBrush GlassBackground(QColor color, int width) {
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	const auto &settings = Core::App().settings();
 	if (!settings.moonlitGlassEnabled()) {
 		return color;
@@ -432,7 +433,7 @@ Widget::Widget(
 , _searchForNarrowLayout(_searchControls, st::dialogsSearchForNarrowFilters)
 , _search(
 	_searchControls,
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	st::dialogsGlassFilter,
 #else
 	st::dialogsFilter,
@@ -770,7 +771,7 @@ Widget::Widget(
 			st::dialogsBg,
 			st::dialogsBgOver,
 			_childListShown.current());
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 		const auto &settings = Core::App().settings();
 		if (settings.moonlitGlassEnabled()) {
 			result.setAlpha(
@@ -780,7 +781,7 @@ Widget::Widget(
 		return result;
 	};
 	_scroll->setOverscrollBg(overscrollBg());
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	rpl::merge(
 		style::PaletteChanged(),
 		Core::App().settings().moonlitGlassEnabledChanges() | rpl::to_empty,
@@ -4802,7 +4803,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 	if (r != rect()) {
 		p.setClipRect(r);
 	}
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	p.setCompositionMode(QPainter::CompositionMode_Source);
 	p.fillRect(r, Qt::transparent);
 	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
@@ -4819,7 +4820,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 	if (above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);
 	}
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	if (_search->isVisible()) {
 		const auto field = QRectF(
 			_search->geometry().translated(_searchControls->pos()));

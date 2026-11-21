@@ -347,7 +347,7 @@ void FieldHeader::init() {
 	) | rpl::on_next([=] {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(rect(), Qt::transparent);
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
@@ -4609,7 +4609,7 @@ void ComposeControls::updateAttachBotsMenu() {
 }
 
 void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	p.setCompositionMode(QPainter::CompositionMode_Source);
 	p.fillRect(clip, Qt::transparent);
 	p.setCompositionMode(QPainter::CompositionMode_SourceOver);

@@ -856,7 +856,7 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 		};
 	});
 
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	builder.add(nullptr, [] {
 		return SearchEntry{
 			.id = u"chat/moonlit-glass"_q,
@@ -2825,7 +2825,7 @@ void SetupThemeSettings(
 		});
 	}
 
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	const auto glassButton = AddButtonWithIcon(
 		container,
 		tr::lng_settings_glass_effect(),

@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/main_window.h"
+#include "core/core_settings.h"
 
 #include "api/api_updates.h"
 #include "storage/localstorage.h"
@@ -403,7 +404,7 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		updatePalette();
 	}, lifetime());
 
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	rpl::merge(
 		Core::App().settings().moonlitGlassEnabledChanges() | rpl::to_empty,
 		Core::App().settings().moonlitGlassOpacityChanges() | rpl::to_empty
@@ -639,7 +640,7 @@ void MainWindow::updatePalette() {
 	Ui::ForceFullRepaint(this);
 
 	auto p = palette();
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	p.setColor(
 		QPalette::Window,
 		Core::App().settings().moonlitGlassEnabled()

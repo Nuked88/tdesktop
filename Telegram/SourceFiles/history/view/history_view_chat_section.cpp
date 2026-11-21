@@ -3161,7 +3161,7 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 	const auto aboveHeight = _topBar->height();
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
-#ifdef Q_OS_WIN
+#ifdef MOONLIT_GLASS
 	if (Core::App().settings().moonlitGlassEnabled()) {
 		const auto hasWallpaper = (_theme != controller()->defaultChatTheme())
 			|| Window::Theme::IsNonDefaultBackground();
