@@ -68,6 +68,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/shortcuts.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "window/main_window.h"
+#include "ui/chat/chat_theme.h"
+#include "base/weak_ptr.h"
 #include "window/window_slide_animation.h"
 #include "window/window_connecting_widget.h"
 #include "window/window_main_menu.h"
@@ -129,6 +132,120 @@ QBrush GlassBackground(QColor color, int width) {
 #else
 	return color;
 #endif
+}
+
+#if defined MOONLIT_GLASS && !defined Q_OS_WIN
+namespace {
+
+struct GlassWallpaper {
+	base::weak_ptr<Ui::ChatTheme> theme;
+	QPointer<QWidget> window;
+	qint64 sourceKey = 0;
+	QColor color;
+	QImage blurred;
+	QSize scaledFor;
+	QPixmap scaled;
+	rpl::lifetime lifetime;
+};
+
+[[nodiscard]] GlassWallpaper &GlassWallpaperCache() {
+	// Never destroyed: it may outlive the theme it subscribes to.
+	static const auto result = new GlassWallpaper();
+	return *result;
+}
+
+const GlassWallpaper &ValidateGlassWallpaper(
+		not_null<Ui::ChatTheme*> theme,
+		not_null<QWidget*> window) {
+	auto &cache = GlassWallpaperCache();
+	cache.window = window.get();
+	if (cache.theme.get() != theme) {
+		cache.lifetime.destroy();
+		cache.theme = base::make_weak(theme.get());
+		cache.sourceKey = 0;
+		cache.blurred = QImage();
+		cache.scaled = QPixmap();
+		cache.scaledFor = QSize();
+		theme->repaintBackgroundRequests(
+		) | rpl::on_next([] {
+			if (const auto window = GlassWallpaperCache().window.data()) {
+				window->update();
+			}
+		}, cache.lifetime);
+	}
+	const auto &background = theme->background();
+	const auto &source = (!background.isPattern && !background.prepared.isNull())
+		? background.prepared
+		: background.gradientForFill;
+	const auto key = source.isNull() ? qint64(-1) : source.cacheKey();
+	if (cache.sourceKey != key) {
+		cache.sourceKey = key;
+		cache.color = background.colorForFill.value_or(st::windowBg->c);
+		cache.blurred = source.isNull()
+			? QImage()
+			: Ui::PrepareBlurredBackground(source);
+		cache.scaled = QPixmap();
+		cache.scaledFor = QSize();
+	}
+	const auto size = window->size();
+	if (!cache.blurred.isNull() && !size.isEmpty() && cache.scaledFor != size) {
+		// Cover the whole window, like the chat wallpaper does.
+		const auto ratio = style::DevicePixelRatio();
+		const auto target = size * ratio;
+		auto scaled = cache.blurred.scaled(
+			target,
+			Qt::KeepAspectRatioByExpanding,
+			Qt::SmoothTransformation);
+		scaled = scaled.copy(
+			(scaled.width() - target.width()) / 2,
+			(scaled.height() - target.height()) / 2,
+			target.width(),
+			target.height());
+		cache.scaled = QPixmap::fromImage(std::move(scaled));
+		cache.scaled.setDevicePixelRatio(ratio);
+		cache.scaledFor = size;
+	}
+	return cache;
+}
+
+} // namespace
+#endif // MOONLIT_GLASS && !Q_OS_WIN
+
+void PaintGlassUnderlay(QPainter &p, QRect rect) {
+#ifdef Q_OS_WIN
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(rect, Qt::transparent);
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#elif defined MOONLIT_GLASS
+	const auto widget = dynamic_cast<QWidget*>(p.device());
+	const auto window = widget ? widget->window() : nullptr;
+	const auto main = window
+		? dynamic_cast<Window::MainWindow*>(window)
+		: nullptr;
+	const auto controller = main ? main->sessionController() : nullptr;
+	const auto theme = controller
+		? controller->defaultChatTheme().get()
+		: nullptr;
+	if (!theme) {
+		p.fillRect(rect, st::windowBg);
+		return;
+	}
+	const auto &cache = ValidateGlassWallpaper(theme, window);
+	if (cache.scaled.isNull()) {
+		p.fillRect(rect, cache.color);
+		return;
+	}
+	p.save();
+	const auto mapped = p.transform().mapRect(rect);
+	p.resetTransform();
+	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	p.setClipRect(mapped, Qt::IntersectClip);
+	p.drawPixmap(-widget->mapTo(window, QPoint()), cache.scaled);
+	p.restore();
+#else // Q_OS_WIN || MOONLIT_GLASS
+	Q_UNUSED(p);
+	Q_UNUSED(rect);
+#endif // Q_OS_WIN || MOONLIT_GLASS
 }
 
 namespace {
@@ -4804,9 +4921,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 		p.setClipRect(r);
 	}
 #ifdef MOONLIT_GLASS
-	p.setCompositionMode(QPainter::CompositionMode_Source);
-	p.fillRect(r, Qt::transparent);
-	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	PaintGlassUnderlay(p, r);
 #endif
 	if (_showAnimation) {
 		_showAnimation->paintContents(p);
@@ -4835,12 +4950,22 @@ void Widget::paintEvent(QPaintEvent *e) {
 		if (shape.toAlignedRect().intersects(r)) {
 			p.save();
 			p.setClipRect(r);
+			const auto radius = st::dialogsGlassFilter.borderRadius - half;
+#ifdef Q_OS_WIN
 			p.setCompositionMode(QPainter::CompositionMode_Source);
 			p.setPen(Qt::NoPen);
 			p.setBrush(GlassBackground(st::filterInputInactiveBg->c));
 			PainterHighQualityEnabler hq(p);
-			const auto radius = st::dialogsGlassFilter.borderRadius - half;
 			p.drawRoundedRect(shape, radius, radius);
+#else // Q_OS_WIN
+			// Replace the list glass under the field instead of tinting twice.
+			auto path = QPainterPath();
+			path.addRoundedRect(shape, radius, radius);
+			PainterHighQualityEnabler hq(p);
+			p.setClipPath(path, Qt::IntersectClip);
+			PaintGlassUnderlay(p, shape.toAlignedRect());
+			p.fillRect(shape, GlassBackground(st::filterInputInactiveBg->c));
+#endif // Q_OS_WIN
 			p.restore();
 		}
 	}

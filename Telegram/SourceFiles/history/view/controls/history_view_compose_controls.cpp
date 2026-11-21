@@ -348,9 +348,7 @@ void FieldHeader::init() {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
 #ifdef MOONLIT_GLASS
-		p.setCompositionMode(QPainter::CompositionMode_Source);
-		p.fillRect(rect(), Qt::transparent);
-		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+		Dialogs::PaintGlassUnderlay(p, rect());
 		p.fillRect(
 			rect(),
 			Dialogs::GlassBackground(st::historyComposeAreaBg->c, width()));
@@ -4610,9 +4608,7 @@ void ComposeControls::updateAttachBotsMenu() {
 
 void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 #ifdef MOONLIT_GLASS
-	p.setCompositionMode(QPainter::CompositionMode_Source);
-	p.fillRect(clip, Qt::transparent);
-	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	Dialogs::PaintGlassUnderlay(p, clip);
 	p.setBrush(Dialogs::GlassBackground(_st.bg->c, full.width()));
 #else
 	p.setBrush(_st.bg);

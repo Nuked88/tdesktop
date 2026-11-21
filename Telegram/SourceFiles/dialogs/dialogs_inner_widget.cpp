@@ -1011,9 +1011,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		return;
 	}
 #ifdef MOONLIT_GLASS
-	p.setCompositionMode(QPainter::CompositionMode_Source);
-	p.fillRect(e->rect(), Qt::transparent);
-	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	PaintGlassUnderlay(p, e->rect());
 #endif
 	const auto activeEntry = _controller->activeChatEntryCurrent();
 	const auto videoPaused = _controller->isGifPausedAtLeastFor(

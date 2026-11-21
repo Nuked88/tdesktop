@@ -133,9 +133,7 @@ void FiltersMenu::setup() {
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(&_outer);
 #ifdef MOONLIT_GLASS
-		p.setCompositionMode(QPainter::CompositionMode_Source);
-		p.fillRect(clip, Qt::transparent);
-		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+		Dialogs::PaintGlassUnderlay(p, clip);
 #endif
 		p.setPen(Qt::NoPen);
 		p.setBrush(Dialogs::GlassBackground(
@@ -146,11 +144,10 @@ void FiltersMenu::setup() {
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_container);
 #ifdef MOONLIT_GLASS
-		p.setCompositionMode(QPainter::CompositionMode_Source);
+		Dialogs::PaintGlassUnderlay(p, clip);
 		p.fillRect(
 			clip,
 			Dialogs::GlassBackground(st::sideBarBg->c, _container->width()));
-		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 		const auto i = _filters.find(_activeFilterId);
 		if (i != end(_filters)) {
 			const auto geometry = i->second->geometry();

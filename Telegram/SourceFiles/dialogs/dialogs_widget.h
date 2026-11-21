@@ -77,6 +77,12 @@ namespace Dialogs {
 
 [[nodiscard]] QBrush GlassBackground(QColor color, int width = 0);
 
+// Prepares the area under a glass surface painted with GlassBackground().
+// On Windows it is cleared so the DWM Acrylic backdrop shows through. On
+// Linux there is no portable compositor blur, so the blurred chat wallpaper
+// is painted instead, aligned to the whole window.
+void PaintGlassUnderlay(QPainter &p, QRect rect);
+
 extern const char kOptionForumHideChatsList[];
 
 struct RowDescriptor;

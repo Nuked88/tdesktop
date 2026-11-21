@@ -516,9 +516,7 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
 #ifdef MOONLIT_GLASS
-	p.setCompositionMode(QPainter::CompositionMode_Source);
-	p.fillRect(e->rect(), Qt::transparent);
-	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	Dialogs::PaintGlassUnderlay(p, e->rect());
 	p.fillRect(
 		QRect(0, 0, width(), st::topBarHeight),
 		Dialogs::GlassBackground(st::topBarBg->c, width()));

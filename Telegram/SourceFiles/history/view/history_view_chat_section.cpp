@@ -3226,9 +3226,13 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 			return;
 		}
 		auto p = QPainter(this);
+#ifdef Q_OS_WIN
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(bg, QColor(0, 0, 0, 1));
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+#else // Q_OS_WIN
+		Dialogs::PaintGlassUnderlay(p, bg);
+#endif // Q_OS_WIN
 		p.fillRect(
 			bg,
 			Dialogs::GlassBackground(st::windowBg->c, width()));

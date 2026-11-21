@@ -640,7 +640,7 @@ void MainWindow::updatePalette() {
 	Ui::ForceFullRepaint(this);
 
 	auto p = palette();
-#ifdef MOONLIT_GLASS
+#ifdef Q_OS_WIN
 	p.setColor(
 		QPalette::Window,
 		Core::App().settings().moonlitGlassEnabled()
