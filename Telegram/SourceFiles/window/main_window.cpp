@@ -623,7 +623,17 @@ void MainWindow::quitFromTray() {
 
 void MainWindow::activate() {
 	bool wasHidden = !isVisible();
-	setWindowState(windowState() & ~Qt::WindowMinimized);
+	auto state = windowState() & ~Qt::WindowMinimized;
+#ifdef Q_OS_LINUX
+	// Restore the maximized state before mapping the window, so the
+	// compositor maps it maximized instead of animating a resize of a
+	// window that was just mapped (crashes GNOME Shell with some
+	// extensions, for example Rounded Window Corners).
+	if (wasHidden && _maximizedBeforeHide) {
+		state |= Qt::WindowMaximized;
+	}
+#endif // Q_OS_LINUX
+	setWindowState(state);
 	setVisible(true);
 	Platform::ActivateThisProcess();
 	raise();
@@ -779,8 +789,23 @@ QRect MainWindow::countInitialGeometry(WindowPosition position) {
 
 void MainWindow::firstShow() {
 	updateMinimumSize();
-	if (initGeometryFromSystem()) {
+	const auto showInitial = [&] {
+#ifdef Q_OS_LINUX
+		// Maximize before the first map instead of right after it (in
+		// applyInitialWorkMode), so the compositor maps the window already
+		// maximized. A maximize right after mapping makes GNOME Shell run its
+		// size-change animation on a fresh window, which aborts the shell
+		// with some extensions (for example Rounded Window Corners).
+		if (isPrimary()
+			&& Core::App().settings().windowPosition().maximized) {
+			DEBUG_LOG(("Window Pos: First show, maximized before mapping."));
+			setWindowState(windowState() | Qt::WindowMaximized);
+		}
+#endif // Q_OS_LINUX
 		show();
+	};
+	if (initGeometryFromSystem()) {
+		showInitial();
 		return;
 	}
 	const auto geometry = countInitialGeometry(initialPosition());
@@ -790,7 +815,7 @@ void MainWindow::firstShow() {
 		).arg(geometry.width()
 		).arg(geometry.height()));
 	setGeometry(geometry);
-	show();
+	showInitial();
 }
 
 void MainWindow::positionUpdated() {
